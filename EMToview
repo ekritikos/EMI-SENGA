@@ -1,0 +1,23 @@
+###!/bin/sh
+#
+# script to run toview
+#
+#
+
+
+rm pemvw*.pvtr
+rm emvw*.vtr
+
+for file in lemf000000*.res
+do
+	ct=${file:10:9}
+	dt=$((10#$ct))
+
+	echo "Processing " $dt
+
+	sed -i "10s/.*/${dt}/" emcontvw.dat
+		
+	./emtoview
+
+done
+exit

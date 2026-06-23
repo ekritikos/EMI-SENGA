@@ -1,0 +1,436 @@
+      SUBROUTINE EMFOUT
+
+C     *************************************************************************
+C
+C     OUTPUT
+C     ======
+C
+C     AUTHOR
+C     ------
+C     R.S.CANT - CAMBRIDGE UNIVERSITY ENGINEERING DEPARTMENT
+C     E.M.KRITIKOS  --  IMPERIAL COLLEGE LONDON MECHANICAL ENGINEERING DEPARTMENT
+C
+C     DESCRIPTION
+C     -----------
+C     PROCESSES THE RESULTS OF FDTD EM FIELDS INSIDE FDTD LOOP
+C
+C     @TODO:
+C     REMOVE PARAMETERS LIKE ELCI ETC. BECAUSE THESE ARE COMPUTED ONLY
+C     AT INTERNAL POINTS SO IN PARAVIEW A NOISE APPEARS
+C
+C     *************************************************************************
+
+
+C     GLOBAL DATA
+C     ===========
+C     -------------------------------------------------------------------------
+      INCLUDE 'com_senga2.h'
+      INCLUDE 'com_em.h'
+C     -------------------------------------------------------------------------
+
+      INTEGER EMFOUT_FLAG
+C     0: FOR PROBE ON YEE CELL
+C     1: FOR PROBE AT GRID POINT (INTERPOLATED)
+C     2: FOR NON-INTERPOLATED 3D FIELDS
+C     3: FOR INTERPOLATED 3D FIELDS
+
+      PARAMETER(EMFOUT_FLAG=0)
+
+C     LOCAL DATA
+C     ==========
+      CHARACTER*6 PNPROC
+      CHARACTER*9 EMDUMP
+      CHARACTER*1 PNFLAG
+      CHARACTER*4 PNXRES,PNEMFL, PNEMPB
+      PARAMETER(PNXRES = '.res', PNEMFL = 'lemf', PNEMPB = 'empb')
+      LOGICAL FXDUMP
+      INTEGER IC,JC,KC
+      INTEGER ISTALQ,ISTOLQ,JSTALQ,JSTOLQ,KSTALQ,KSTOLQ
+      INTEGER IXOFST,IYOFST,IZOFST,IX,PBLCI,PBLCJ,PBLCK
+      DOUBLE PRECISION DELTAG
+      DOUBLE PRECISION XCRD(NXBIGL:NXBIGR)
+      DOUBLE PRECISION YCRD(NYBIGL:NYBIGR)
+      DOUBLE PRECISION ZCRD(NZBIGL:NZBIGR)
+      DOUBLE PRECISION DELTOL
+      PARAMETER(DELTOL = 1.0D-8)
+
+      DOUBLE PRECISION FARRAYEX(NXSIZE,NYSIZE,NZSIZE),
+     +                 FARRAYEY(NXSIZE,NYSIZE,NZSIZE),
+     +                 FARRAYEZ(NXSIZE,NYSIZE,NZSIZE),
+     +                 FARRAYHX(NXSIZE,NYSIZE,NZSIZE),
+     +                 FARRAYHY(NXSIZE,NYSIZE,NZSIZE),
+     +                 FARRAYHZ(NXSIZE,NYSIZE,NZSIZE)
+
+C     BEGIN
+C     =====
+
+C     =========================================================================
+
+C     FULL DUMP OUTPUT
+C     ================
+
+      IF (EMFOUT_FLAG.EQ.0) THEN 
+ 
+        PBLCI = 55
+        PBLCJ = 5
+        PBLCK = 5
+      
+        DO KC = KSTAL,KSTOL
+          DO JC = JSTAL,JSTOL
+            DO IC = ISTAL,ISTOL
+
+              IXOFST = IXPROC*NXSIZE+IC
+              IYOFST = IYPROC*NYSIZE+JC
+              IZOFST = IZPROC*NZSIZE+KC
+
+              IF (IXOFST .EQ. PBLCI .AND.
+     +            IYOFST .EQ. PBLCJ .AND.
+     +            IZOFST .EQ. PBLCK) THEN
+
+         WRITE(*,*) ITIME,IRKSTP,
+     +             EM_COUNTER,ECX(IC,JC,KC),ECY(IC,JC,KC),ECZ(IC,JC,KC),
+     +             HCX(IC,JC,KC),HCY(IC,JC,KC),HCZ(IC,JC,KC)
+        
+         WRITE(11,*)EM_COUNTER,ECX(IC,JC,KC),ECY(IC,JC,KC),ECZ(IC,JC,KC)
+         WRITE(12,*)EM_COUNTER,HCX(IC,JC,KC),HCY(IC,JC,KC),HCZ(IC,JC,KC)
+        
+               ENDIF
+
+            ENDDO
+          ENDDO
+        ENDDO
+
+        PBLCI = 40
+        PBLCJ = 20
+        PBLCK = 20
+      
+        DO KC = KSTAL,KSTOL
+          DO JC = JSTAL,JSTOL
+            DO IC = ISTAL,ISTOL
+
+              IXOFST = IXPROC*NXSIZE+IC
+              IYOFST = IYPROC*NYSIZE+JC
+              IZOFST = IZPROC*NZSIZE+KC
+
+              IF (IXOFST .EQ. PBLCI .AND.
+     +            IYOFST .EQ. PBLCJ .AND.
+     +            IZOFST .EQ. PBLCK) THEN
+
+         WRITE(13,*)EM_COUNTER,ECX(IC,JC,KC),ECY(IC,JC,KC),ECZ(IC,JC,KC)
+      
+               ENDIF
+
+            ENDDO
+          ENDDO
+        ENDDO
+
+      ELSE IF (EMFOUT_FLAG.EQ.1) THEN 
+
+        PBLCI = 75+1
+        PBLCJ = 25+1
+        PBLCK = 25+1
+      
+        
+C       INTERPOLATE MAGNETIC FIELD ON TIME
+        CALL TIME_INT_H(HCX,HPX)
+        CALL TIME_INT_H(HCY,HPY)
+        CALL TIME_INT_H(HCZ,HPZ)
+
+C       INTERPOLATE MAGNETIC FIELD ON DNS NODES
+        CALL BIL_INTERP_EM_X(HPX,FARRAYHX)
+        CALL BIL_INTERP_EM_Y(HPY,FARRAYHY)
+        CALL BIL_INTERP_EM_Z(HPZ,FARRAYHZ)
+
+C       INTERPOLATE ELECTRIC FIELD ON DNS NODES
+        CALL LIN_INTERP_EM_X(ECX,FARRAYEX)
+        CALL LIN_INTERP_EM_Y(ECY,FARRAYEY)
+        CALL LIN_INTERP_EM_Z(ECZ,FARRAYEZ)
+
+C       RESULTS FILENAME
+        FNDEMOIN(1) = PNEMPB//PNXRES
+      
+C       CHECK AND INITIALISE DUMP FILES
+        INQUIRE(FILE=FNDEMOIN(1),EXIST=FXDUMP)
+        IF(.NOT.FXDUMP)THEN
+          OPEN(UNIT=NCDMPO,FILE=FNDEMOIN(1),STATUS='NEW',
+     +         FORM='FORMATTED')
+          WRITE(NCDMPO,*) "ETIME, EX, EY, EZ, HX, HY, HZ"
+          CLOSE(NCDMPO)
+        ENDIF
+
+        OPEN(UNIT=NCDMPO,FILE=FNDEMOIN(EM_IDFLAG+1),STATUS='OLD',
+     +        FORM='FORMATTED',ACCESS='APPEND')
+
+        DO KC = KSTAL,KSTOL
+          DO JC = JSTAL,JSTOL
+            DO IC = ISTAL,ISTOL
+
+              IXOFST = IXPROC*NXSIZE+IC
+              IYOFST = IYPROC*NYSIZE+JC
+              IZOFST = IZPROC*NZSIZE+KC
+
+              IF (IXOFST .EQ. PBLCI .AND.
+     +            IYOFST .EQ. PBLCJ .AND.
+     +            IZOFST .EQ. PBLCK) THEN
+
+                 WRITE(NCDMPO,*) EM_ETIME,
+    !  +            QRTR*ECX(75-1,25,25)+QRTR*ECX(75-1,26,25)+
+    !  +            QRTR*ECX(75-1,25,26)+QRTR*ECX(75-1,26,26),
+    !  +            QRTR*ECY(75-1,25,25)+QRTR*ECY(75-1,25,26)+
+    !  +            QRTR*ECY(76-1,25,25)+QRTR*ECY(76-1,25,26),
+    !  +            QRTR*ECZ(75-1,25,25)+QRTR*ECZ(75-1,26,25)+
+    !  +            QRTR*ECZ(76-1,25,25)+QRTR*ECZ(76-1,26,25),
+    !  +            HALF*HPX(75-1,25,25)+HALF*HPX(76-1,25,25),
+    !  +            HALF*HPY(75-1,25,25)+HALF*HPY(75-1,26,25),
+    !  +            HALF*HPZ(75-1,25,25)+HALF*HPZ(75-1,25,26)
+     +         FARRAYEX(IC,JC,KC),FARRAYEY(IC,JC,KC),FARRAYEZ(IC,JC,KC),
+     +         FARRAYHX(IC,JC,KC),FARRAYHY(IC,JC,KC),FARRAYHZ(IC,JC,KC)
+        
+               ENDIF
+
+            ENDDO
+          ENDDO
+        ENDDO
+
+        CLOSE(NCDMPO)
+
+      ENDIF
+
+      IF (EMFOUT_FLAG.EQ.2) THEN 
+
+C       RESULTS FILENAME
+        WRITE(PNPROC,'(I6.6)')IPROC
+C       PRINT EM TIMESTEP (MAX IS < 1 BIL)
+        WRITE(EMDUMP,'(I9.9)')EM_COUNTER
+        EM_IDFLAG = 0
+        WRITE(PNFLAG,'(I1)')EM_IDFLAG
+C        FNDEMOIN(1) = PNEMFL//PNPROC//PNFLAG//'_'//EMDUMP//PNXCSV
+        FNDEMOIN(1) = PNEMFL//PNPROC//EMDUMP//PNXRES
+
+C       CHECK AND INITIALISE DUMP FILES
+        INQUIRE(FILE=FNDEMOIN(1),EXIST=FXDUMP)
+        IF(.NOT.FXDUMP)THEN
+          OPEN(UNIT=NCDMPO,FILE=FNDEMOIN(1),STATUS='NEW',
+     +         FORM='FORMATTED')
+          CLOSE(NCDMPO)
+        ENDIF
+
+C       ADJUSTED INDEX LIMITS
+        ISTALQ = ISTAL - 1
+        IF(IXPROC.EQ.0)ISTALQ = CPMLNXL
+        ISTOLQ = ISTOL + 1
+        IF(IXPROC.EQ.NXPRM1)ISTOLQ = CPMLNXR
+        JSTALQ = JSTAL - 1
+        IF(IYPROC.EQ.0)JSTALQ = CPMLNYL
+        JSTOLQ = JSTOL + 1
+        IF(IYPROC.EQ.NYPRM1)JSTOLQ = CPMLNYR
+        KSTALQ = KSTAL - 1
+        IF(IZPROC.EQ.0)KSTALQ = CPMLNZL
+        KSTOLQ = KSTOL + 1
+        IF(IZPROC.EQ.NZPRM1)KSTOLQ = CPMLNZR
+
+
+C       GLOBAL COORDINATES
+        IXOFST = 0
+        DO IC = 0, IXPROC-1
+          IXOFST = IXOFST + NPMAPX(IC)
+        ENDDO
+        DELTAG = REAL(NXGLBL)
+        IF(DELTAG.GT.DELTOL)DELTAG = XGDLEN/DELTAG
+        DO IC = ISTALQ,ISTOLQ
+          IX = IC + IXOFST
+          XCRD(IC) = REAL(IX-1)*DELTAG
+        ENDDO
+        IYOFST = 0
+        DO JC = 0, IYPROC-1
+          IYOFST = IYOFST + NPMAPY(JC)
+        ENDDO
+        DELTAG = REAL(NYGLBL)
+        IF(DELTAG.GT.DELTOL)DELTAG = YGDLEN/DELTAG
+        DO JC = JSTALQ,JSTOLQ
+          IX = JC + IYOFST
+          YCRD(JC) = REAL(IX-1)*DELTAG
+        ENDDO
+        IZOFST = 0
+        DO KC = 0, IZPROC-1
+          IZOFST = IZOFST + NPMAPZ(KC)
+        ENDDO
+        DELTAG = REAL(NZGLBL)
+        IF(DELTAG.GT.DELTOL)DELTAG = ZGDLEN/DELTAG
+        DO KC = KSTALQ,KSTOLQ
+          IX = KC + IZOFST
+          ZCRD(KC) = REAL(IX-1)*DELTAG
+        ENDDO
+         
+
+C       FORMATTED DUMP OUTPUT
+        OPEN(UNIT=NCDMPO,FILE=FNDEMOIN(EM_IDFLAG+1),STATUS='OLD',
+     +       FORM='FORMATTED')
+        REWIND(NCDMPO)
+        WRITE(NCDMPO,*)IPROC,NPROC
+        WRITE(NCDMPO,*)IXPROC,IYPROC,IZPROC,NXPROC,NYPROC,NZPROC
+        WRITE(NCDMPO,*)NXGLBL,NYGLBL,NZGLBL
+        WRITE(NCDMPO,*)IXOFST,IYOFST,IZOFST
+        WRITE(NCDMPO,*)ISTALQ,ISTOLQ,JSTALQ,JSTOLQ,KSTALQ,KSTOLQ
+        DO KC = KSTALQ,KSTOLQ
+          DO JC = JSTALQ,JSTOLQ
+            DO IC = ISTALQ,ISTOLQ
+              WRITE(NCDMPO,*)XCRD(IC),YCRD(JC),ZCRD(KC),
+     +        ECX(IC,JC,KC),ECY(IC,JC,KC),ECZ(IC,JC,KC),
+     +        HCX(IC,JC,KC),HCY(IC,JC,KC),HCZ(IC,JC,KC),
+     +        EAPI(IC,JC,KC),MAPI(IC,JC,KC),ELCI(IC,JC,KC),
+     +        EMC01(IC,JC,KC),EMC02(IC,JC,KC),EMC03(IC,JC,KC),
+     +        EMC04(IC,JC,KC),EMC05(IC,JC,KC),EMC06(IC,JC,KC),
+     +        EMC08(IC,JC,KC),EMC10(IC,JC,KC),EMC12(IC,JC,KC)
+            ENDDO
+          ENDDO
+        ENDDO
+        WRITE(NCDMPO,*)EM_ETIME,EM_TSTEP
+        CLOSE(NCDMPO)
+
+      ENDIF 
+
+
+
+
+      IF (EMFOUT_FLAG.EQ.3) THEN 
+
+C       NOTE: NO TIME INTERPOLATION FOR MAGNETIC FIELD
+C       INTERPOLATE MAGNETIC FIELD ON DNS NODES
+        CALL BIL_INTERP_EM_X(HCX,FARRAYHX)
+        CALL BIL_INTERP_EM_Y(HCY,FARRAYHY)
+        CALL BIL_INTERP_EM_Z(HCZ,FARRAYHZ)
+
+C       INTERPOLATE ELECTRIC FIELD ON DNS NODES
+        CALL LIN_INTERP_EM_X(ECX,FARRAYEX)
+        CALL LIN_INTERP_EM_Y(ECY,FARRAYEY)
+        CALL LIN_INTERP_EM_Z(ECZ,FARRAYEZ)
+
+C       RESULTS FILENAME
+        WRITE(PNPROC,'(I6.6)')IPROC
+C       PRINT EM TIMESTEP (MAX IS < 1 BIL)
+        WRITE(EMDUMP,'(I9.9)')EM_COUNTER
+        EM_IDFLAG = 0
+        WRITE(PNFLAG,'(I1)')EM_IDFLAG
+C        FNDEMOIN(1) = PNEMFL//PNPROC//PNFLAG//'_'//EMDUMP//PNXCSV
+        FNDEMOIN(1) = PNEMFL//PNPROC//EMDUMP//PNXRES
+
+C       CHECK AND INITIALISE DUMP FILES
+        INQUIRE(FILE=FNDEMOIN(1),EXIST=FXDUMP)
+        IF(.NOT.FXDUMP)THEN
+          OPEN(UNIT=NCDMPO,FILE=FNDEMOIN(1),STATUS='NEW',
+     +         FORM='FORMATTED')
+          CLOSE(NCDMPO)
+        ENDIF
+
+
+C       ADJUSTED INDEX LIMITS
+        ISTALQ = ISTAL 
+        ISTOLQ = ISTOL 
+        JSTALQ = JSTAL 
+        JSTOLQ = JSTOL 
+        KSTALQ = KSTAL 
+        KSTOLQ = KSTOL
+
+
+C       GLOBAL COORDINATES
+        IXOFST = 0
+        DO IC = 0, IXPROC-1
+          IXOFST = IXOFST + NPMAPX(IC)
+        ENDDO
+        DELTAG = REAL(NXGLBL)
+        IF(DELTAG.GT.DELTOL)DELTAG = XGDLEN/DELTAG
+        DO IC = ISTALQ,ISTOLQ
+          IX = IC + IXOFST
+          XCRD(IC) = REAL(IX-1)*DELTAG
+        ENDDO
+        IYOFST = 0
+        DO JC = 0, IYPROC-1
+          IYOFST = IYOFST + NPMAPY(JC)
+        ENDDO
+        DELTAG = REAL(NYGLBL)
+        IF(DELTAG.GT.DELTOL)DELTAG = YGDLEN/DELTAG
+        DO JC = JSTALQ,JSTOLQ
+          IX = JC + IYOFST
+          YCRD(JC) = REAL(IX-1)*DELTAG
+        ENDDO
+        IZOFST = 0
+        DO KC = 0, IZPROC-1
+          IZOFST = IZOFST + NPMAPZ(KC)
+        ENDDO
+        DELTAG = REAL(NZGLBL)
+        IF(DELTAG.GT.DELTOL)DELTAG = ZGDLEN/DELTAG
+        DO KC = KSTALQ,KSTOLQ
+          IX = KC + IZOFST
+          ZCRD(KC) = REAL(IX-1)*DELTAG
+        ENDDO
+         
+
+C       FORMATTED DUMP OUTPUT
+        OPEN(UNIT=NCDMPO,FILE=FNDEMOIN(EM_IDFLAG+1),STATUS='OLD',
+     +       FORM='FORMATTED')
+        REWIND(NCDMPO)
+        WRITE(NCDMPO,*)IPROC,NPROC
+        WRITE(NCDMPO,*)IXPROC,IYPROC,IZPROC,NXPROC,NYPROC,NZPROC
+        WRITE(NCDMPO,*)NXGLBL,NYGLBL,NZGLBL
+        WRITE(NCDMPO,*)IXOFST,IYOFST,IZOFST
+        WRITE(NCDMPO,*)ISTALQ,ISTOLQ,JSTALQ,JSTOLQ,KSTALQ,KSTOLQ
+        DO KC = KSTALQ,KSTOLQ
+          DO JC = JSTALQ,JSTOLQ
+            DO IC = ISTALQ,ISTOLQ
+              WRITE(NCDMPO,*)XCRD(IC),YCRD(JC),ZCRD(KC),
+     +        FARRAYEX(IC,JC,KC),FARRAYEY(IC,JC,KC),FARRAYEZ(IC,JC,KC),
+     +        FARRAYHX(IC,JC,KC),FARRAYHY(IC,JC,KC),FARRAYHZ(IC,JC,KC)
+            ENDDO
+          ENDDO
+        ENDDO
+        WRITE(NCDMPO,*)EM_ETIME,EM_TSTEP
+        CLOSE(NCDMPO)
+
+      ENDIF 
+
+
+
+CC     GLOBAL INDEXING (OUTPUTS IN INDEX FORMAT)
+C      XOFFST = IXPROC*NXSIZE
+C      YOFFST = IYPROC*NYSIZE
+C      ZOFFST = IZPROC*NZSIZE
+C
+CC     CARRY OUT A FULL DUMP OF ELECTROMAGNETIC FIELD DATA
+CC     ---------------------
+CC     USE THE DUMP FILE INDICATED BY EM_IDFLAG
+CC     RSC 11-JUL-2009 ADD A DUMP FORMAT SWITCH
+C
+CC     FORMATTED DUMP OUTPUT
+C      OPEN(UNIT=NCDMPO,FILE=FNDEMOIN(EM_IDFLAG+1),STATUS='OLD',
+C     +     FORM='FORMATTED')
+C      REWIND(NCDMPO)
+C      WRITE(NCDMPO,*) NXPROC,",",NYPROC,",",NZPROC
+C      WRITE(NCDMPO,*) IXPROC,",",IYPROC,",",IZPROC
+C      WRITE(NCDMPO,*) XOFFST,",",YOFFST,",",ZOFFST
+C      WRITE(NCDMPO,*)"NX,","NY,","NZ,","EX,","EY,","EZ,",
+C     +               "HX,","HY,","HZ"
+C      DO KC = EMKSTAL,EMKSTOL
+C        DO JC = EMJSTAL,EMJSTOL
+C          DO IC = EMISTAL,EMISTOL
+C
+CC            WRITE(NCDMPO,*) XOFFST+IC,",",YOFFST+JC,",",ZOFFST+KC,",",
+CC     +          ECX(IC,JC,KC),",",ECY(IC,JC,KC),",",ECZ(IC,JC,KC),",",
+CC     +          HCX(IC,JC,KC),",",HCY(IC,JC,KC),",",HCZ(IC,JC,KC)
+C
+C            WRITE(NCDMPO,*) XOFFST+IC,",",YOFFST+JC,",",ZOFFST+KC,",",
+C     +          ECX(IC,JC,KC),",",ECY(IC,JC,KC),",",ECZ(IC,JC,KC),",",
+C     +          HCX(IC,JC,KC),",",HCY(IC,JC,KC),",",HCZ(IC,JC,KC),",",
+C     +       EAPI(IC,JC,KC),",",MAPI(IC,JC,KC),",",ELCI(IC,JC,KC),",",
+C     +    EMC01(IC,JC,KC),",",EMC02(IC,JC,KC),",",EMC03(IC,JC,KC),",",
+C     +    EMC04(IC,JC,KC),",",EMC05(IC,JC,KC),",",EMC06(IC,JC,KC),",",
+C     +    EMC08(IC,JC,KC),",",EMC10(IC,JC,KC),",",EMC12(IC,JC,KC)
+C
+C
+C          ENDDO
+C        ENDDO
+C      ENDDO
+C      WRITE(NCDMPO,*) EM_ETIME
+C      CLOSE(NCDMPO)
+
+      END

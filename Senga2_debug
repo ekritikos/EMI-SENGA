@@ -1,0 +1,34 @@
+#!/bin/sh
+#
+#
+#
+#
+rm -f rept.res
+rm -f stat.res
+rm -f dets.res
+rm -f errm.res
+#
+rm -f pres*.res
+rm -f uvel*.res
+rm -f temp*.res
+rm -f dens*.res
+rm -f ener*.res
+rm -f yf*.res
+#
+rm -f elfx*.res
+rm -f elfy*.res
+rm -f elfz*.res
+rm -f mafx*.res
+rm -f mafy*.res
+rm -f mafz*.res
+rm -f gemf*.res
+rm -f reso*.res
+rm -f lemf*_*.csv
+#
+
+# valgrind
+mpirun -np "$1" valgrind --tool=memcheck --leak-check=yes --leak-check=full --verbose --track-origins=yes --log-file="valgrind.rep" ./senga2
+# gdb
+#mpirun -np "$1" xterm -e gdb ./senga2
+#
+exit

@@ -1,0 +1,13 @@
+# copy SENGA run files from development folder
+
+SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
+
+cd ~/Software/SENGA/EM_SENGA/
+make clean
+make
+cd $SCRIPT_DIR
+
+cp ~/Software/SENGA/EM_SENGA/senga2 .
+cp ~/Software/SENGA/EM_SENGA/Senga2 .
+
+cp ~/Software/SENGA/EM_SENGA/*dat .

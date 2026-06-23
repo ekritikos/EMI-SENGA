@@ -1,0 +1,55 @@
+#!/bin/bash
+###!/bin/sh
+#
+#
+#
+##eval "$(conda shell.bash hook)"
+##conda activate senga
+#
+rm -f rept.res
+rm -f stat.res
+rm -f dets.res
+rm -f errm.res
+rm -f empb.res
+#
+rm -f pres*.res
+rm -f uvel*.res
+rm -f temp*.res
+rm -f dens*.res
+rm -f ener*.res
+rm -f yf*.res
+#
+rm -f potf*.res
+rm -f elfx*.res
+rm -f elfy*.res
+rm -f elfz*.res
+rm -f mafx*.res
+rm -f mafy*.res
+rm -f mafz*.res
+rm -f qden*.res
+rm -f eprm*.res
+rm -f mprm*.res
+rm -f chie*.res
+rm -f chim*.res
+rm -f cond*.res
+rm -f gemf*.res
+rm -f reso*.res
+rm -f lemf*.res
+rm -f dgns*.res
+#
+#
+if [[ $2 == 1 ]]
+then
+rm -f Axl.dat 
+rm -f Axm.dat 
+rm -f Axr.dat 
+rm -f A1proc.dat 
+rm -f precondxl.dat 
+rm -f precondxm.dat 
+rm -f precondxr.dat 
+rm -f precond1proc.dat
+fi
+
+mpirun -np $1 ./senga2
+#
+exit

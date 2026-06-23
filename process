@@ -1,0 +1,17 @@
+#rm -rf output_csv
+#rm -rf output_vtk
+
+#mkdir -p output_csv
+#mkdir -p output_vtk
+
+#mv lemf*csv output_csv/.
+
+#cd output_csv/
+#cp ../csv2vtk.py .
+
+python csv2vtk.py
+
+#mv lemf*vtk ../output_vtk/.
+
+#cd ../
+

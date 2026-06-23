@@ -1,0 +1,23 @@
+###!/bin/sh
+#
+# script to run toview
+#
+#
+
+
+rm pview*.pvtr
+rm view*.vtr
+
+for file in reso000000*.res
+do
+	ct=${file:10:9}
+	dt=$((10#$ct))
+
+	echo "Processing " $dt
+
+	sed -i "10s/.*/${dt}/" contview.dat
+		
+	./toview
+
+done
+exit

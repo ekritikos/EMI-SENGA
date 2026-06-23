@@ -1,0 +1,9 @@
+#!/bin/sh
+#
+# script to make emtoview
+#
+#
+mpif77 -o emtoview -O3 -fimplicit-none -Wall emtoview.f
+cp emtoview ../.
+#
+exit

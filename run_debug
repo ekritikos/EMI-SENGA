@@ -1,0 +1,9 @@
+#!/bin/bash
+rm *.res
+
+#temp
+#rm data
+#echo >> data
+rm dataa*
+
+mpirun -np "$1" valgrind --track-origins=yes ./senga2 | tee log
